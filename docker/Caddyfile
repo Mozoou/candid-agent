@@ -1,0 +1,28 @@
+{
+	frankenphp
+	order php_server before file_server
+}
+
+{$SERVER_NAME::8080} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	@backend path /api /api/*
+	handle @backend {
+		root * /app/public
+		php_server
+	}
+
+	handle {
+		root * /srv/frontend
+		header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		try_files {path} /index.html
+		file_server
+	}
+}

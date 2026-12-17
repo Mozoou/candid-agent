@@ -1,0 +1,66 @@
+name: candid-agent
+
+x-app: &app
+  image: candid-agent:local
+  restart: unless-stopped
+  environment: &app-env
+    APP_SECRET: ${APP_SECRET:?Renseigner APP_SECRET dans .env}
+    DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD:?Renseigner POSTGRES_PASSWORD dans .env}@database:5432/app?serverVersion=18&charset=utf8
+    GOTENBERG_URL: http://gotenberg:3000
+    SYMFONY_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+
+services:
+  php:
+    <<: *app
+    build:
+      context: .
+      target: php_prod
+    healthcheck:
+      # The test itself comes from the FrankenPHP image.
+      interval: 30s
+      start_period: 60s
+      start_interval: 1s
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
+    depends_on:
+      database:
+        condition: service_healthy
+
+  worker:
+    <<: *app
+    command: ["php", "bin/console", "messenger:consume", "async", "scheduler_default", "--time-limit=3600", "--memory-limit=256M"]
+    healthcheck:
+      disable: true
+    depends_on:
+      php:
+        condition: service_healthy
+
+  database:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Renseigner POSTGRES_PASSWORD dans .env}
+      POSTGRES_DB: app
+    volumes:
+      - database_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ollama]
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+
+volumes:
+  database_data:
+  ollama_data:

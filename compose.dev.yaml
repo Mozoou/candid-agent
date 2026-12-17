@@ -1,0 +1,41 @@
+# Développement : docker compose -f compose.yaml -f compose.dev.yaml up --build
+name: candid-agent-dev
+
+x-dev: &dev
+  image: candid-agent:dev
+  volumes:
+    - ./backend:/app
+    # Volumes: reading vendor/ through a Windows or macOS mount is very slow.
+    - backend_vendor:/app/vendor
+    - backend_var:/app/var
+
+services:
+  php:
+    <<: *dev
+    build:
+      target: php_dev
+    environment:
+      APP_ENV: dev
+
+  worker:
+    <<: *dev
+    environment:
+      APP_ENV: dev
+
+  frontend:
+    build:
+      context: .
+      target: frontend_dev
+    environment:
+      API_PROXY: http://php:8080
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - php
+
+volumes:
+  backend_vendor:
+  backend_var:

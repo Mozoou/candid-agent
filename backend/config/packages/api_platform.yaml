@@ -1,0 +1,8 @@
+api_platform:
+    title: candid-agent
+    version: 0.1.0
+    defaults:
+        # Authentication relies on the session.
+        stateless: false
+        cache_headers:
+            vary: ['Content-Type', 'Authorization', 'Origin']
